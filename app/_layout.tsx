@@ -1,24 +1,20 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+// app/_layout.tsx
+import { Stack } from 'expo-router'
+import { useEffect } from 'react'
+import { initDatabase } from '../src/db/database'
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    initDatabase().catch(console.error)
+  }, [])
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
-  );
+    <Stack>
+      <Stack.Screen name="index" options={{ title: 'Music Diary' }} />
+      <Stack.Screen name="search" options={{ title: 'Search Albums' }} />
+      <Stack.Screen name="album/[id]" options={{ title: 'Album Details' }} />
+      <Stack.Screen name="session/new" options={{ title: 'Log Session' }} />
+      <Stack.Screen name="tags" options={{ title: 'Manage Tags' }} />
+    </Stack>
+  )
 }
