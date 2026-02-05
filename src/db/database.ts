@@ -1,14 +1,14 @@
+// src/db/database.ts
 import * as SQLite from 'expo-sqlite'
 import { createTables } from './schema'
 
-let db = null
+let db: SQLite.SQLiteDatabase | null = null
 
 export const initDatabase = async () => {
   if (db) return db
   
   db = await SQLite.openDatabaseAsync('music-diary.db')
   
-  // Create tables
   await db.execAsync(createTables)
   
   console.log('Database initialized')
@@ -22,7 +22,6 @@ export const getDatabase = () => {
   return db
 }
 
-// Helper to generate UUIDs (sync-friendly)
 export const generateId = () => {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = Math.random() * 16 | 0

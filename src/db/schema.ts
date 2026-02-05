@@ -1,3 +1,4 @@
+// src/db/schema.ts
 export const createTables = `
   -- Albums (cached from MusicBrainz/Spotify)
   CREATE TABLE IF NOT EXISTS albums (
@@ -79,4 +80,4 @@ export const createTables = `
   CREATE INDEX IF NOT EXISTS idx_album_tags_tag ON album_tags(tag_id);
   CREATE INDEX IF NOT EXISTS idx_track_tags_track ON track_tags(track_id);
   CREATE INDEX IF NOT EXISTS idx_track_tags_tag ON track_tags(tag_id);
-`;
+`
