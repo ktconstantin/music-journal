@@ -1,6 +1,3 @@
-// src/services/musicbrainz.ts
-
-// MusicBrainz API requires a User-Agent with contact info
 const USER_AGENT = 'MusicDiaryApp/1.0.0 (kconstantin@pme.me)'
 
 // Base URLs

@@ -24,7 +24,7 @@ interface AlbumWithTracks extends Album {
   tracks: Track[]
 }
 
-export interface Tag {
+interface Tag {
   id: string
   name: string
   color: string | null
@@ -85,6 +85,12 @@ interface SessionInput {
     track_id: string
     rating: number
   }[]
+}
+
+export type {
+  Album,
+  AlbumWithTracks, ListeningSession, SessionWithRatings, Tag, Track, TrackRating,
+  TrackRatingWithDetails, TrackWithAlbumInfo
 }
 
 // ========== ALBUMS ==========

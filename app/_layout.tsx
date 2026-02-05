@@ -8,10 +8,11 @@ export default function RootLayout() {
   }, [])
 
   return (
-    <Stack>
+      <Stack>
       <Stack.Screen name="index" options={{ title: 'Music Diary' }} />
       <Stack.Screen name="search" options={{ title: 'Search Albums' }} />
       <Stack.Screen name="album/[id]" options={{ title: 'Album Details' }} />
+      <Stack.Screen name="session/new" options={{ title: 'Log Session' }} />
       <Stack.Screen name="tags" options={{ title: 'Manage Tags' }} />
     </Stack>
   )
