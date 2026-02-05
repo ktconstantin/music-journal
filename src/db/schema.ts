@@ -1,4 +1,3 @@
-// src/db/schema.ts
 export const createTables = `
   -- Albums (cached from MusicBrainz/Spotify)
   CREATE TABLE IF NOT EXISTS albums (

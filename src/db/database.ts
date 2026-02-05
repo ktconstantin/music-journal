@@ -1,4 +1,3 @@
-// src/db/database.ts
 import * as SQLite from 'expo-sqlite'
 import { createTables } from './schema'
 
