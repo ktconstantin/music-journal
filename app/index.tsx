@@ -39,6 +39,7 @@ export default function HomeScreen() {
       ) as (ListeningSession & { album_title: string, artist: string })[]
       setRecentSessions(sessionData)
     } catch (error) {
+      console.error(error)
       console.log('Database not ready yet, will retry...')
       // Database might not be initialized yet, wait a bit and retry
       setTimeout(() => {

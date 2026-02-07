@@ -1,3 +1,4 @@
+// app/session/new.tsx
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import {
@@ -11,9 +12,13 @@ import {
 } from 'react-native'
 import StarRating from 'react-native-star-rating-widget'
 import {
+  addTagToAlbum,
+  addTagToTrack,
   createListeningSession,
   getAlbumWithTracks,
+  getAllTags,
   type AlbumWithTracks,
+  type Tag,
   type Track
 } from '../../src/db/operations'
 
@@ -25,31 +30,44 @@ export default function NewSessionScreen() {
   const [notes, setNotes] = useState('')
   const [trackRatings, setTrackRatings] = useState<{ [trackId: string]: number }>({})
   const [saving, setSaving] = useState(false)
+  
+  // Tag state
+  const [allTags, setAllTags] = useState<Tag[]>([])
+  const [selectedAlbumTags, setSelectedAlbumTags] = useState<Set<string>>(new Set())
+  const [selectedTrackTags, setSelectedTrackTags] = useState<{ [trackId: string]: Set<string> }>({})
+  const [showTrackTags, setShowTrackTags] = useState<{ [trackId: string]: boolean }>({})
 
   useEffect(() => {
-    async function loadAlbum() {
+    async function loadData() {
       const id = Array.isArray(albumId) ? albumId[0] : albumId
       if (!id) return
       
+      // Load album
       const data = await getAlbumWithTracks(id)
       setAlbum(data)
       
-      // Initialize track ratings to 0
+      // Load tags
+      const tags = await getAllTags()
+      setAllTags(tags)
+      
+      // Initialize track ratings and tag state
       if (data?.tracks) {
         const initialRatings: { [trackId: string]: number } = {}
+        const initialTrackTags: { [trackId: string]: Set<string> } = {}
         data.tracks.forEach(track => {
           initialRatings[track.id] = 0
+          initialTrackTags[track.id] = new Set()
         })
         setTrackRatings(initialRatings)
+        setSelectedTrackTags(initialTrackTags)
       }
     }
-    loadAlbum()
+    loadData()
   }, [albumId])
 
   const handleSave = async () => {
     if (!album) return
     
-    // Validate at least overall rating
     if (overallRating === 0) {
       Alert.alert('Rating Required', 'Please provide at least an overall rating for the album.')
       return
@@ -57,11 +75,12 @@ export default function NewSessionScreen() {
 
     setSaving(true)
     try {
-      // Build track ratings array (only include rated tracks)
+      // Build track ratings array
       const ratedTracks = Object.entries(trackRatings)
         .filter(([_, rating]) => rating > 0)
         .map(([track_id, rating]) => ({ track_id, rating }))
 
+      // Save session
       await createListeningSession({
         album_id: album.id,
         listened_at: new Date().toISOString(),
@@ -69,6 +88,18 @@ export default function NewSessionScreen() {
         notes: notes.trim() || undefined,
         track_ratings: ratedTracks.length > 0 ? ratedTracks : undefined
       })
+
+      // Save album tags
+      for (const tagId of selectedAlbumTags) {
+        await addTagToAlbum(album.id, tagId)
+      }
+
+      // Save track tags
+      for (const [trackId, tagIds] of Object.entries(selectedTrackTags)) {
+        for (const tagId of tagIds) {
+          await addTagToTrack(trackId, tagId)
+        }
+      }
 
       Alert.alert('Success', 'Listening session saved!', [
         { text: 'OK', onPress: () => router.back() }
@@ -85,6 +116,41 @@ export default function NewSessionScreen() {
     setTrackRatings(prev => ({
       ...prev,
       [trackId]: rating
+    }))
+  }
+
+  const toggleAlbumTag = (tagId: string) => {
+    setSelectedAlbumTags(prev => {
+      const newSet = new Set(prev)
+      if (newSet.has(tagId)) {
+        newSet.delete(tagId)
+      } else {
+        newSet.add(tagId)
+      }
+      return newSet
+    })
+  }
+
+  const toggleTrackTag = (trackId: string, tagId: string) => {
+    setSelectedTrackTags(prev => {
+      const newTags = { ...prev }
+      const trackTags = new Set(newTags[trackId] || new Set())
+      
+      if (trackTags.has(tagId)) {
+        trackTags.delete(tagId)
+      } else {
+        trackTags.add(tagId)
+      }
+      
+      newTags[trackId] = trackTags
+      return newTags
+    })
+  }
+
+  const toggleShowTrackTags = (trackId: string) => {
+    setShowTrackTags(prev => ({
+      ...prev,
+      [trackId]: !prev[trackId]
     }))
   }
 
@@ -118,6 +184,44 @@ export default function NewSessionScreen() {
       </View>
 
       <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Album Tags</Text>
+        <Text style={styles.sectionSubtitle}>
+          Tap to add tags to this album
+        </Text>
+        {allTags.length === 0 ? (
+          <Text style={styles.emptyTags}>
+            No tags yet. Create some in the Tags screen!
+          </Text>
+        ) : (
+          <View style={styles.tagContainer}>
+            {allTags.map((tag) => (
+              <TouchableOpacity
+                key={tag.id}
+                style={[
+                  styles.tagChip,
+                  selectedAlbumTags.has(tag.id) && styles.tagChipSelected
+                ]}
+                onPress={() => toggleAlbumTag(tag.id)}
+              >
+                <View 
+                  style={[
+                    styles.tagChipColor, 
+                    { backgroundColor: tag.color || '#999' }
+                  ]} 
+                />
+                <Text style={[
+                  styles.tagChipText,
+                  selectedAlbumTags.has(tag.id) && styles.tagChipTextSelected
+                ]}>
+                  {tag.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
         <Text style={styles.sectionTitle}>Notes</Text>
         <TextInput
           style={styles.notesInput}
@@ -133,24 +237,67 @@ export default function NewSessionScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Track Ratings (Optional)</Text>
         <Text style={styles.sectionSubtitle}>
-          Rate individual tracks
+          Rate and tag individual tracks
         </Text>
         
         {album.tracks.map((track: Track) => (
-          <View key={track.id} style={styles.trackItem}>
-            <View style={styles.trackInfo}>
-              <Text style={styles.trackNumber}>{track.track_number}</Text>
-              <Text style={styles.trackTitle} numberOfLines={1}>
-                {track.title}
-              </Text>
+          <View key={track.id} style={styles.trackContainer}>
+            <View style={styles.trackItem}>
+              <View style={styles.trackInfo}>
+                <Text style={styles.trackNumber}>{track.track_number}</Text>
+                <Text style={styles.trackTitle} numberOfLines={1}>
+                  {track.title}
+                </Text>
+              </View>
+              <StarRating
+                rating={trackRatings[track.id] || 0}
+                onChange={(rating) => updateTrackRating(track.id, rating)}
+                starSize={24}
+                color="#3b82f6"
+                starStyle={styles.trackStar}
+              />
             </View>
-            <StarRating
-              rating={trackRatings[track.id] || 0}
-              onChange={(rating) => updateTrackRating(track.id, rating)}
-              starSize={24}
-              color="#3b82f6"
-              starStyle={styles.trackStar}
-            />
+            
+            {allTags.length > 0 && (
+              <>
+                <TouchableOpacity 
+                  style={styles.trackTagsToggle}
+                  onPress={() => toggleShowTrackTags(track.id)}
+                >
+                  <Text style={styles.trackTagsToggleText}>
+                    {showTrackTags[track.id] ? '− Hide tags' : '+ Add tags'}
+                  </Text>
+                </TouchableOpacity>
+                
+                {showTrackTags[track.id] && (
+                  <View style={styles.trackTagsContainer}>
+                    {allTags.map((tag) => (
+                      <TouchableOpacity
+                        key={tag.id}
+                        style={[
+                          styles.trackTagChip,
+                          selectedTrackTags[track.id]?.has(tag.id) && styles.trackTagChipSelected
+                        ]}
+                        onPress={() => toggleTrackTag(track.id, tag.id)}
+                      >
+                        <View 
+                          style={[
+                            styles.trackTagChipColor, 
+                            { backgroundColor: tag.color || '#999' }
+                          ]} 
+                        />
+                        <Text style={[
+                          styles.trackTagChipText,
+                          selectedTrackTags[track.id]?.has(tag.id) && styles.trackTagChipTextSelected
+                        ]}>
+                          {tag.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
           </View>
         ))}
       </View>
@@ -215,6 +362,41 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
   },
+  tagContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  tagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: '#f0f0f0',
+    gap: 6,
+  },
+  tagChipSelected: {
+    backgroundColor: '#3b82f6',
+  },
+  tagChipColor: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  tagChipText: {
+    fontSize: 14,
+    color: '#333',
+  },
+  tagChipTextSelected: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  emptyTags: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+  },
   notesInput: {
     borderWidth: 1,
     borderColor: '#ddd',
@@ -223,13 +405,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     minHeight: 100,
   },
+  trackContainer: {
+    marginBottom: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
   trackItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
   },
   trackInfo: {
     flexDirection: 'row',
@@ -249,6 +434,47 @@ const styles = StyleSheet.create({
   },
   trackStar: {
     marginHorizontal: 0,
+  },
+  trackTagsToggle: {
+    marginTop: 8,
+    paddingVertical: 4,
+  },
+  trackTagsToggleText: {
+    fontSize: 12,
+    color: '#3b82f6',
+    fontWeight: '500',
+  },
+  trackTagsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+    paddingLeft: 30,
+  },
+  trackTagChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: '#f9f9f9',
+    gap: 4,
+  },
+  trackTagChipSelected: {
+    backgroundColor: '#dbeafe',
+  },
+  trackTagChipColor: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  trackTagChipText: {
+    fontSize: 12,
+    color: '#666',
+  },
+  trackTagChipTextSelected: {
+    color: '#3b82f6',
+    fontWeight: '600',
   },
   saveButton: {
     backgroundColor: '#3b82f6',
