@@ -21,6 +21,7 @@ import {
   type Tag,
   type Track
 } from '../../src/db/operations'
+import { colors } from '../../src/theme/colors'
 
 export default function NewSessionScreen() {
   const router = useRouter()
@@ -31,7 +32,6 @@ export default function NewSessionScreen() {
   const [trackRatings, setTrackRatings] = useState<{ [trackId: string]: number }>({})
   const [saving, setSaving] = useState(false)
   
-  // Tag state
   const [allTags, setAllTags] = useState<Tag[]>([])
   const [selectedAlbumTags, setSelectedAlbumTags] = useState<Set<string>>(new Set())
   const [selectedTrackTags, setSelectedTrackTags] = useState<{ [trackId: string]: Set<string> }>({})
@@ -42,15 +42,12 @@ export default function NewSessionScreen() {
       const id = Array.isArray(albumId) ? albumId[0] : albumId
       if (!id) return
       
-      // Load album
       const data = await getAlbumWithTracks(id)
       setAlbum(data)
       
-      // Load tags
       const tags = await getAllTags()
       setAllTags(tags)
       
-      // Initialize track ratings and tag state
       if (data?.tracks) {
         const initialRatings: { [trackId: string]: number } = {}
         const initialTrackTags: { [trackId: string]: Set<string> } = {}
@@ -75,12 +72,10 @@ export default function NewSessionScreen() {
 
     setSaving(true)
     try {
-      // Build track ratings array
       const ratedTracks = Object.entries(trackRatings)
         .filter(([_, rating]) => rating > 0)
         .map(([track_id, rating]) => ({ track_id, rating }))
 
-      // Save session
       await createListeningSession({
         album_id: album.id,
         listened_at: new Date().toISOString(),
@@ -89,12 +84,10 @@ export default function NewSessionScreen() {
         track_ratings: ratedTracks.length > 0 ? ratedTracks : undefined
       })
 
-      // Save album tags
       for (const tagId of selectedAlbumTags) {
         await addTagToAlbum(album.id, tagId)
       }
 
-      // Save track tags
       for (const [trackId, tagIds] of Object.entries(selectedTrackTags)) {
         for (const tagId of tagIds) {
           await addTagToTrack(trackId, tagId)
@@ -157,7 +150,7 @@ export default function NewSessionScreen() {
   if (!album) {
     return (
       <View style={styles.container}>
-        <Text>Loading...</Text>
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     )
   }
@@ -175,7 +168,7 @@ export default function NewSessionScreen() {
           rating={overallRating}
           onChange={setOverallRating}
           starSize={40}
-          color="#3b82f6"
+          color={colors.star}
           starStyle={styles.star}
         />
         <Text style={styles.ratingText}>
@@ -206,7 +199,7 @@ export default function NewSessionScreen() {
                 <View 
                   style={[
                     styles.tagChipColor, 
-                    { backgroundColor: tag.color || '#999' }
+                    { backgroundColor: tag.color || colors.textTertiary }
                   ]} 
                 />
                 <Text style={[
@@ -226,6 +219,7 @@ export default function NewSessionScreen() {
         <TextInput
           style={styles.notesInput}
           placeholder="How did you feel about this album? What stood out?"
+          placeholderTextColor={colors.placeholder}
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -253,7 +247,7 @@ export default function NewSessionScreen() {
                 rating={trackRatings[track.id] || 0}
                 onChange={(rating) => updateTrackRating(track.id, rating)}
                 starSize={24}
-                color="#3b82f6"
+                color={colors.star}
                 starStyle={styles.trackStar}
               />
             </View>
@@ -283,7 +277,7 @@ export default function NewSessionScreen() {
                         <View 
                           style={[
                             styles.trackTagChipColor, 
-                            { backgroundColor: tag.color || '#999' }
+                            { backgroundColor: tag.color || colors.textTertiary }
                           ]} 
                         />
                         <Text style={[
@@ -320,9 +314,13 @@ export default function NewSessionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   content: {
+    padding: 20,
+  },
+  loadingText: {
+    color: colors.textPrimary,
     padding: 20,
   },
   albumHeader: {
@@ -334,10 +332,11 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 8,
+    color: colors.textPrimary,
   },
   albumArtist: {
     fontSize: 18,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   section: {
@@ -347,10 +346,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     marginBottom: 12,
+    color: colors.textPrimary,
   },
   sectionSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 16,
   },
   star: {
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 8,
     textAlign: 'center',
   },
@@ -373,11 +373,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 16,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.surface,
     gap: 6,
   },
   tagChipSelected: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: colors.primary,
   },
   tagChipColor: {
     width: 12,
@@ -386,30 +386,32 @@ const styles = StyleSheet.create({
   },
   tagChipText: {
     fontSize: 14,
-    color: '#333',
+    color: colors.textPrimary,
   },
   tagChipTextSelected: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontWeight: '600',
   },
   emptyTags: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textSecondary,
     fontStyle: 'italic',
   },
   notesInput: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     minHeight: 100,
+    backgroundColor: colors.surface,
+    color: colors.textPrimary,
   },
   trackContainer: {
     marginBottom: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.divider,
   },
   trackItem: {
     flexDirection: 'row',
@@ -425,12 +427,13 @@ const styles = StyleSheet.create({
   trackNumber: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#999',
+    color: colors.textTertiary,
     width: 30,
   },
   trackTitle: {
     fontSize: 16,
     flex: 1,
+    color: colors.textPrimary,
   },
   trackStar: {
     marginHorizontal: 0,
@@ -441,7 +444,7 @@ const styles = StyleSheet.create({
   },
   trackTagsToggleText: {
     fontSize: 12,
-    color: '#3b82f6',
+    color: colors.primary,
     fontWeight: '500',
   },
   trackTagsContainer: {
@@ -457,11 +460,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 12,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: colors.surface,
     gap: 4,
   },
   trackTagChipSelected: {
-    backgroundColor: '#dbeafe',
+    backgroundColor: colors.surfaceElevated,
   },
   trackTagChipColor: {
     width: 8,
@@ -470,24 +473,25 @@ const styles = StyleSheet.create({
   },
   trackTagChipText: {
     fontSize: 12,
-    color: '#666',
+    color: colors.textSecondary,
   },
   trackTagChipTextSelected: {
-    color: '#3b82f6',
+    color: colors.primary,
     fontWeight: '600',
   },
   saveButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: colors.primary,
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
     marginTop: 8,
   },
   saveButtonDisabled: {
-    backgroundColor: '#93c5fd',
+    backgroundColor: colors.primaryDark,
+    opacity: 0.6,
   },
   saveButtonText: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontSize: 18,
     fontWeight: '600',
   },

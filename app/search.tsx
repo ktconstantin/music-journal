@@ -1,3 +1,4 @@
+// app/search.tsx
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
@@ -13,6 +14,7 @@ import {
 } from 'react-native'
 import { saveAlbum } from '../src/db/operations'
 import { getAlbumDetails, searchAlbums, type MusicBrainzSearchResult } from '../src/services/musicbrainz'
+import { colors } from '../src/theme/colors'
 
 export default function SearchScreen() {
   const router = useRouter()
@@ -37,10 +39,8 @@ export default function SearchScreen() {
 
   const handleAddAlbum = async (result: MusicBrainzSearchResult) => {
     try {
-      // Fetch full album details including tracks
       const albumDetails = await getAlbumDetails(result.id)
       
-      // Save to local database
       const albumId = await saveAlbum({
         musicbrainz_id: albumDetails.id,
         title: albumDetails.title,
@@ -56,7 +56,6 @@ export default function SearchScreen() {
       
       Alert.alert('Success', 'Album added to your library!')
       
-      // Navigate to album detail screen
       router.push(`/album/${albumId}`)
     } catch (error) {
       Alert.alert('Error', 'Failed to add album. Please try again.')
@@ -98,6 +97,7 @@ export default function SearchScreen() {
         <TextInput
           style={styles.searchInput}
           placeholder="Search for albums or artists..."
+          placeholderTextColor={colors.placeholder}
           value={searchTerm}
           onChangeText={setSearchTerm}
           onSubmitEditing={handleSearch}
@@ -116,7 +116,7 @@ export default function SearchScreen() {
 
       {loading && (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3b82f6" />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       )}
 
@@ -141,7 +141,7 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   searchSection: {
     padding: 16,
@@ -151,19 +151,21 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
+    backgroundColor: colors.surface,
+    color: colors.textPrimary,
   },
   searchButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: colors.primary,
     paddingHorizontal: 20,
     borderRadius: 8,
     justifyContent: 'center',
   },
   searchButtonText: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
   albumItem: {
     flexDirection: 'row',
     padding: 12,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: colors.surface,
     borderRadius: 8,
     alignItems: 'center',
     gap: 12,
@@ -190,13 +192,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   placeholderCover: {
-    backgroundColor: '#e5e5e5',
+    backgroundColor: colors.surfaceElevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
   placeholderText: {
     fontSize: 10,
-    color: '#999',
+    color: colors.textTertiary,
   },
   albumInfo: {
     flex: 1,
@@ -205,19 +207,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 4,
+    color: colors.textPrimary,
   },
   albumArtist: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   albumDate: {
     fontSize: 12,
-    color: '#999',
+    color: colors.textTertiary,
   },
   addButton: {
     fontSize: 32,
-    color: '#3b82f6',
+    color: colors.primary,
     fontWeight: '300',
   },
   emptyContainer: {
@@ -227,6 +230,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: colors.textSecondary,
   },
 })

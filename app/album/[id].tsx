@@ -1,3 +1,4 @@
+// app/album/[id].tsx
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import {
@@ -14,6 +15,7 @@ import {
   type AlbumWithTracks,
   type ListeningSession
 } from '../../src/db/operations'
+import { colors } from '../../src/theme/colors'
 
 export default function AlbumDetailScreen() {
   const router = useRouter()
@@ -50,7 +52,7 @@ export default function AlbumDetailScreen() {
   if (!album) {
     return (
       <View style={styles.container}>
-        <Text>Loading...</Text>
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     )
   }
@@ -135,12 +137,16 @@ export default function AlbumDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
+  },
+  loadingText: {
+    color: colors.textPrimary,
+    padding: 20,
   },
   coverArt: {
     width: '100%',
     height: 300,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.surface,
   },
   content: {
     padding: 20,
@@ -149,26 +155,27 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     marginBottom: 8,
+    color: colors.textPrimary,
   },
   artist: {
     fontSize: 20,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   releaseDate: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textTertiary,
     marginBottom: 20,
   },
   logButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: colors.primary,
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 32,
   },
   logButtonText: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -179,6 +186,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '600',
     marginBottom: 16,
+    color: colors.textPrimary,
   },
   trackItem: {
     flexDirection: 'row',
@@ -189,26 +197,27 @@ const styles = StyleSheet.create({
   trackNumber: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#999',
+    color: colors.textTertiary,
     width: 30,
   },
   trackTitle: {
     fontSize: 16,
     flex: 1,
+    color: colors.textPrimary,
   },
   trackDuration: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textTertiary,
   },
   emptyText: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textSecondary,
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 20,
   },
   sessionItem: {
-    backgroundColor: '#f9f9f9',
+    backgroundColor: colors.surface,
     padding: 16,
     borderRadius: 8,
     marginBottom: 12,
@@ -222,10 +231,10 @@ const styles = StyleSheet.create({
   sessionDate: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: colors.textSecondary,
   },
   ratingBadge: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -233,10 +242,11 @@ const styles = StyleSheet.create({
   ratingText: {
     fontSize: 14,
     fontWeight: '600',
+    color: colors.textPrimary,
   },
   sessionNotes: {
     fontSize: 14,
-    color: '#333',
+    color: colors.textPrimary,
     lineHeight: 20,
   },
 })

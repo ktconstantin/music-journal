@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react'
 import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { createTag, getAllTags, type Tag } from '../src/db/operations'
+import { colors } from '../src/theme/colors'
 
 export default function TagsScreen() {
   const [tags, setTags] = useState<Tag[]>([])
   const [newTagName, setNewTagName] = useState('')
   const [selectedColor, setSelectedColor] = useState('#3b82f6')
 
-  const colors = [
+  const tagColors = [
     '#3b82f6', // blue
     '#ef4444', // red
     '#10b981', // green
@@ -47,7 +48,7 @@ export default function TagsScreen() {
 
   const renderTag = ({ item }: { item: Tag }) => (
     <View style={styles.tagItem}>
-      <View style={[styles.tagColor, { backgroundColor: item.color || '#999' }]} />
+      <View style={[styles.tagColor, { backgroundColor: item.color || colors.textTertiary }]} />
       <Text style={styles.tagName}>{item.name}</Text>
     </View>
   )
@@ -60,13 +61,14 @@ export default function TagsScreen() {
         <TextInput
           style={styles.input}
           placeholder="Tag name (e.g., 'workout', 'sad', 'epic')"
+          placeholderTextColor={colors.placeholder}
           value={newTagName}
           onChangeText={setNewTagName}
         />
 
         <Text style={styles.colorLabel}>Choose Color:</Text>
         <View style={styles.colorPicker}>
-          {colors.map((color) => (
+          {tagColors.map((color) => (
             <TouchableOpacity
               key={color}
               style={[
@@ -105,12 +107,12 @@ export default function TagsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   createSection: {
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e5e5',
+    borderBottomColor: colors.border,
   },
   listSection: {
     flex: 1,
@@ -120,20 +122,23 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     marginBottom: 15,
+    color: colors.textPrimary,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     marginBottom: 15,
+    backgroundColor: colors.surface,
+    color: colors.textPrimary,
   },
   colorLabel: {
     fontSize: 14,
     fontWeight: '500',
     marginBottom: 10,
-    color: '#666',
+    color: colors.textSecondary,
   },
   colorPicker: {
     flexDirection: 'row',
@@ -149,17 +154,17 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   colorOptionSelected: {
-    borderColor: '#000',
+    borderColor: colors.textPrimary,
     borderWidth: 3,
   },
   createButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: colors.primary,
     padding: 14,
     borderRadius: 8,
     alignItems: 'center',
   },
   createButtonText: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -170,7 +175,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: colors.surface,
     borderRadius: 8,
   },
   tagColor: {
@@ -182,10 +187,11 @@ const styles = StyleSheet.create({
   tagName: {
     fontSize: 16,
     fontWeight: '500',
+    color: colors.textPrimary,
   },
   emptyText: {
     textAlign: 'center',
-    color: '#999',
+    color: colors.textSecondary,
     fontSize: 14,
     marginTop: 20,
   },
