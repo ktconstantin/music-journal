@@ -1,6 +1,6 @@
 // app/index.tsx
 import { useFocusEffect, useRouter } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -8,18 +8,30 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import { getDatabase } from '../src/db/database'
-import type { Album, ListeningSession } from '../src/db/operations'
+import type { Album, ListeningSession, Tag } from '../src/db/operations'
+import { getAllTags } from '../src/db/operations'
 import { colors } from '../src/theme/colors'
+
+type SortOption = 'date_desc' | 'date_asc' | 'title_asc' | 'artist_asc' | 'rating_desc'
 
 export default function HomeScreen() {
   const router = useRouter()
   const [albums, setAlbums] = useState<Album[]>([])
+  const [filteredAlbums, setFilteredAlbums] = useState<Album[]>([])
   const [recentSessions, setRecentSessions] = useState<(ListeningSession & { album_title: string, artist: string })[]>([])
   const [loading, setLoading] = useState(true)
+  
+  // Filters and sorting
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortBy, setSortBy] = useState<SortOption>('date_desc')
+  const [allTags, setAllTags] = useState<Tag[]>([])
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
 
   const loadData = useCallback(async () => {
     try {
@@ -38,7 +50,11 @@ export default function HomeScreen() {
          LIMIT 10`
       ) as (ListeningSession & { album_title: string, artist: string })[]
       setRecentSessions(sessionData)
+      
+      const tags = await getAllTags()
+      setAllTags(tags)
     } catch (error) {
+      console.error(error)
       console.log('Database not ready yet, will retry...')
       setTimeout(() => {
         loadData()
@@ -54,6 +70,90 @@ export default function HomeScreen() {
       loadData()
     }, [loadData])
   )
+
+  const sortAlbums = useCallback(async (albumList: Album[], sortOption: SortOption): Promise<Album[]> => {
+    const sorted = [...albumList]
+    
+    switch (sortOption) {
+      case 'date_desc':
+        return sorted.sort((a, b) => 
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
+      
+      case 'date_asc':
+        return sorted.sort((a, b) => 
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        )
+      
+      case 'title_asc':
+        return sorted.sort((a, b) => a.title.localeCompare(b.title))
+      
+      case 'artist_asc':
+        return sorted.sort((a, b) => a.artist.localeCompare(b.artist))
+      
+      case 'rating_desc':
+        const db = getDatabase()
+        const ratingsData = await db.getAllAsync(
+          `SELECT album_id, AVG(overall_rating) as avg_rating
+          FROM listening_sessions
+          GROUP BY album_id`
+        ) as { album_id: string, avg_rating: number }[]
+        
+        const ratingsMap = new Map(ratingsData.map(r => [r.album_id, r.avg_rating]))
+        
+        return sorted.sort((a, b) => {
+          const ratingA = ratingsMap.get(a.id) || 0
+          const ratingB = ratingsMap.get(b.id) || 0
+          return ratingB - ratingA
+        })
+      
+      default:
+        return sorted
+    }
+  }, [])
+
+  const applyFiltersAndSort = useCallback(async () => {
+    let result = [...albums]
+
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase()
+      result = result.filter(album => 
+        album.title.toLowerCase().includes(query) ||
+        album.artist.toLowerCase().includes(query)
+      )
+    }
+
+    // Apply tag filter
+    if (selectedTagFilter) {
+      const db = getDatabase()
+      const albumsWithTag = await db.getAllAsync(
+        `SELECT a.* FROM albums a
+        JOIN album_tags at ON a.id = at.album_id
+        WHERE at.tag_id = ?`,
+        [selectedTagFilter]
+      ) as Album[]
+      
+      const taggedAlbumIds = new Set(albumsWithTag.map(a => a.id))
+      result = result.filter(album => taggedAlbumIds.has(album.id))
+    }
+
+    // Apply sorting
+    result = await sortAlbums(result, sortBy)
+
+    setFilteredAlbums(result)
+  }, [albums, searchQuery, selectedTagFilter, sortBy, sortAlbums])
+
+  // Filter and sort albums whenever filters change
+  useEffect(() => {
+    applyFiltersAndSort()
+  }, [applyFiltersAndSort])
+
+  const clearFilters = () => {
+    setSearchQuery('')
+    setSelectedTagFilter(null)
+    setSortBy('date_desc')
+  }
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
@@ -101,18 +201,12 @@ export default function HomeScreen() {
     )
   }
 
+  const hasActiveFilters = searchQuery || selectedTagFilter || sortBy !== 'date_desc'
+
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Music Diary</Text>
-
-        <TouchableOpacity 
-          style={{ padding: 10, alignSelf: 'flex-start' }}
-          onPress={() => router.push('/debug')}
-        >
-          <Text style={{ color: colors.textSecondary }}>🔍 Debug DB</Text>
-        </TouchableOpacity>
-
         <TouchableOpacity 
           style={styles.searchButton}
           onPress={() => router.push('/search')}
@@ -149,11 +243,127 @@ export default function HomeScreen() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Your Library ({albums.length})</Text>
+          <Text style={styles.sectionTitle}>Your Library ({filteredAlbums.length})</Text>
           <TouchableOpacity onPress={() => router.push('/tags')}>
             <Text style={styles.tagsLink}>Manage Tags →</Text>
           </TouchableOpacity>
         </View>
+
+        {albums.length > 0 && (
+          <>
+            {/* Search bar */}
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search library..."
+              placeholderTextColor={colors.placeholder}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+
+            {/* Filters toggle */}
+            <TouchableOpacity 
+              style={styles.filtersToggle}
+              onPress={() => setShowFilters(!showFilters)}
+            >
+              <Text style={styles.filtersToggleText}>
+                {showFilters ? '− Hide Filters' : '+ Show Filters'}
+              </Text>
+              {hasActiveFilters && (
+                <View style={styles.activeFilterDot} />
+              )}
+            </TouchableOpacity>
+
+            {/* Filters section */}
+            {showFilters && (
+              <View style={styles.filtersSection}>
+                {/* Sort options */}
+                <View style={styles.filterGroup}>
+                  <Text style={styles.filterLabel}>Sort by:</Text>
+                  <View style={styles.sortButtons}>
+                    <TouchableOpacity
+                      style={[styles.sortButton, sortBy === 'date_desc' && styles.sortButtonActive]}
+                      onPress={() => setSortBy('date_desc')}
+                    >
+                      <Text style={[styles.sortButtonText, sortBy === 'date_desc' && styles.sortButtonTextActive]}>
+                        Newest
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.sortButton, sortBy === 'date_asc' && styles.sortButtonActive]}
+                      onPress={() => setSortBy('date_asc')}
+                    >
+                      <Text style={[styles.sortButtonText, sortBy === 'date_asc' && styles.sortButtonTextActive]}>
+                        Oldest
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.sortButton, sortBy === 'title_asc' && styles.sortButtonActive]}
+                      onPress={() => setSortBy('title_asc')}
+                    >
+                      <Text style={[styles.sortButtonText, sortBy === 'title_asc' && styles.sortButtonTextActive]}>
+                        Title
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.sortButton, sortBy === 'artist_asc' && styles.sortButtonActive]}
+                      onPress={() => setSortBy('artist_asc')}
+                    >
+                      <Text style={[styles.sortButtonText, sortBy === 'artist_asc' && styles.sortButtonTextActive]}>
+                        Artist
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.sortButton, sortBy === 'rating_desc' && styles.sortButtonActive]}
+                      onPress={() => setSortBy('rating_desc')}
+                    >
+                      <Text style={[styles.sortButtonText, sortBy === 'rating_desc' && styles.sortButtonTextActive]}>
+                        Rating
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Tag filter */}
+                {allTags.length > 0 && (
+                  <View style={styles.filterGroup}>
+                    <Text style={styles.filterLabel}>Filter by tag:</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View style={styles.tagFilters}>
+                        <TouchableOpacity
+                          style={[styles.tagFilterChip, !selectedTagFilter && styles.tagFilterChipActive]}
+                          onPress={() => setSelectedTagFilter(null)}
+                        >
+                          <Text style={[styles.tagFilterText, !selectedTagFilter && styles.tagFilterTextActive]}>
+                            All
+                          </Text>
+                        </TouchableOpacity>
+                        {allTags.map((tag) => (
+                          <TouchableOpacity
+                            key={tag.id}
+                            style={[styles.tagFilterChip, selectedTagFilter === tag.id && styles.tagFilterChipActive]}
+                            onPress={() => setSelectedTagFilter(selectedTagFilter === tag.id ? null : tag.id)}
+                          >
+                            <View style={[styles.tagFilterColor, { backgroundColor: tag.color || colors.textTertiary }]} />
+                            <Text style={[styles.tagFilterText, selectedTagFilter === tag.id && styles.tagFilterTextActive]}>
+                              {tag.name}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </ScrollView>
+                  </View>
+                )}
+
+                {/* Clear filters */}
+                {hasActiveFilters && (
+                  <TouchableOpacity style={styles.clearButton} onPress={clearFilters}>
+                    <Text style={styles.clearButtonText}>Clear All Filters</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </>
+        )}
 
         {albums.length === 0 ? (
           <View style={styles.emptyState}>
@@ -169,9 +379,17 @@ export default function HomeScreen() {
               <Text style={styles.emptyButtonText}>Search Albums</Text>
             </TouchableOpacity>
           </View>
+        ) : filteredAlbums.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyIcon}>🔍</Text>
+            <Text style={styles.emptyTitle}>No albums found</Text>
+            <Text style={styles.emptyText}>
+              Try adjusting your search or filters
+            </Text>
+          </View>
         ) : (
           <FlatList
-            data={albums}
+            data={filteredAlbums}
             renderItem={renderAlbum}
             keyExtractor={(item) => item.id}
             numColumns={2}
@@ -240,6 +458,115 @@ const styles = StyleSheet.create({
   tagsLink: {
     fontSize: 14,
     color: colors.primary,
+    fontWeight: '500',
+  },
+  searchInput: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: colors.textPrimary,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filtersToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  filtersToggleText: {
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: '500',
+  },
+  activeFilterDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+    marginLeft: 8,
+  },
+  filtersSection: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 16,
+  },
+  filterGroup: {
+    marginBottom: 16,
+  },
+  filterLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+    marginBottom: 8,
+  },
+  sortButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sortButton: {
+    backgroundColor: colors.background,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sortButtonActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  sortButtonText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  sortButtonTextActive: {
+    color: colors.textPrimary,
+    fontWeight: '600',
+  },
+  tagFilters: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tagFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  tagFilterChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  tagFilterColor: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  tagFilterText: {
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  tagFilterTextActive: {
+    color: colors.textPrimary,
+    fontWeight: '600',
+  },
+  clearButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+  },
+  clearButtonText: {
+    fontSize: 14,
+    color: colors.error,
     fontWeight: '500',
   },
   sessionCard: {
